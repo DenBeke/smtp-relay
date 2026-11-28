@@ -8,8 +8,11 @@ import (
 
 var (
 	defaultMetricsAddress = ":9090"
-	defaultSMTPHost       = "localhost"
-	defaultSMTPPort       = "25"
+	// The address to listen on. Empty or 0.0.0.0 means all interfaces, which is also what versions before 2026
+	// did whatever SMTP_HOST said.
+	defaultSMTPHost = "0.0.0.0"
+	defaultSMTPPort = "25"
+	defaultLogLevel = "info"
 )
 
 // Config contains all the config for serving SMTP Relay
@@ -18,6 +21,8 @@ type Config struct {
 	AccessLog      bool
 	HandleAsync    bool
 	SentryDSN      string
+	// LogLevel is a logrus level name: debug logs every SMTP command, info one or two lines per mail.
+	LogLevel string
 
 	// SMTP server config for SMTP Relay
 	SMTP struct {
@@ -87,18 +92,34 @@ func BuildConfigFromEnv() *Config {
 	// Sentry DSN
 	config.SentryDSN = getEnv("SENTRY_DSN", "")
 
+	// Log level
+	config.LogLevel = getEnv("LOG_LEVEL", defaultLogLevel)
+
 	return config
+}
+
+// redacted is what gets printed for a secret that is set.
+const redacted = "[redacted]"
+
+// Redacted returns a copy of the config that is safe to log: the remote SMTP password and the Sentry DSN (which
+// contains a key) are replaced when they are set.
+func (config *Config) Redacted() Config {
+	c := *config
+	if c.RemoteSMTP.Password != "" {
+		c.RemoteSMTP.Password = redacted
+	}
+	if c.SentryDSN != "" {
+		c.SentryDSN = redacted
+	}
+	return c
 }
 
 // Validate validates whether all config is set and valid
 func (config *Config) Validate() error {
 
 	// SMTP config
-	if config.SMTP.Host == "" {
-		return fmt.Errorf("SMTP_HOST must be set")
-	}
-	if config.SMTP.Port == 0 {
-		return fmt.Errorf("SMTP_PORT must be set")
+	if config.SMTP.Port <= 0 || config.SMTP.Port > 65535 {
+		return fmt.Errorf("SMTP_PORT must be a port number")
 	}
 
 	// Remote SMTP config
