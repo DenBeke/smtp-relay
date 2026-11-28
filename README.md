@@ -32,9 +32,32 @@ docker run -it\
     -e REMOTE_SMTP_USER=${REMOTE_SMTP_USER} \
     -e REMOTE_SMTP_PASSWORD=${REMOTE_SMTP_PASSWORD} \
     -p 25:25 \
-    denbeke/smtprelay
+    denbeke/smtp-relay
 ```
 
+
+
+## Settings
+
+All settings are environment variables.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `REMOTE_SMTP_HOST` | (required) | The mail service that receives all mails |
+| `REMOTE_SMTP_PORT` | (required) | Its port, usually 587 |
+| `REMOTE_SMTP_USER` | | Login at the mail service; no login is attempted when empty |
+| `REMOTE_SMTP_PASSWORD` | | Password for that login |
+| `REMOTE_SMTP_DISABLE_TLS` | `0` | `1` sends mails and the login unencrypted. With `0` the mail service must offer STARTTLS with a valid certificate, otherwise nothing is sent |
+| `SMTP_HOST` | `0.0.0.0` | Address to listen on |
+| `SMTP_PORT` | `25` | Port to listen on |
+| `LOG_LEVEL` | `info` | `debug` logs every SMTP command |
+| `HANDLE_ASYNC` | `0` | `1` answers the client before the mail is relayed; a mail that cannot be relayed is then lost silently |
+| `SENTRY_DSN` | | Report errors to Sentry |
+
+SMTP Relay accepts mail from everybody who can connect to it and asks for no login: only expose it to hosts you trust.
+There is no queue: when the mail service cannot be reached the client gets an error and has to try again itself.
+
+The Docker image runs as an unprivileged user (65534).
 
 
 ## Usage (binary)
@@ -50,10 +73,16 @@ Configure your settings in the `.env` and run the SMTP Relay with:
 
 ## Development
 
-Run it manually with Go (requires Go 1.15 or newer):
+Run it manually with Go:
 
 ```bash
-go run cmd/smtprelay/*.go
+go run ./cmd/smtprelay
+```
+
+Run the tests:
+
+```bash
+go test ./...
 ```
 
 To test the email functionality, you can send the `test.txt` SMTP mail with a tool like netcat:
