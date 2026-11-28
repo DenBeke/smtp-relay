@@ -2,7 +2,7 @@ version: "3"
 services:
   smtprelay:
     container_name: smtprelay
-    image: denbeke/smtprelay
+    image: denbeke/smtp-relay
     # build: .
     ports:
       - "25:25"

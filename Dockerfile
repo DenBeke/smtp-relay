@@ -1,31 +1,28 @@
-FROM --platform=$BUILDPLATFORM golang:latest AS build
+FROM --platform=$BUILDPLATFORM golang:1.27 AS build
 
+ARG TARGETOS
 ARG TARGETARCH
 
-WORKDIR /random_work_dir
+WORKDIR /src
 
 # first download dependencies
-COPY go.mod /random_work_dir
-COPY go.sum /random_work_dir
+COPY go.mod go.sum ./
 RUN go mod download
 
 # then copy source code
-COPY / /random_work_dir
+COPY . .
+
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /smtprelay ./cmd/smtprelay
 
 
-RUN GOOS=linux GOARCH=$TARGETARCH CGO_ENABLED=0 go build -o /smtprelay ./cmd/smtprelay
+# The final image holds the binary and the CA certificates it needs to verify the remote SMTP server, nothing else.
+FROM scratch
 
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /smtprelay /smtprelay
 
-FROM alpine:latest
+USER 65534:65534
 
-WORKDIR /
+EXPOSE 25
 
-COPY --from=build /smtprelay /smtprelay/
-
-WORKDIR /smtprelay
-
-RUN chmod +x ./smtprelay
-
-EXPOSE 1234
-
-CMD ["./smtprelay"]
+ENTRYPOINT ["/smtprelay"]
